@@ -1,0 +1,8 @@
+{
+  "name": "Remix USALAPTOPSHOP.COM",
+  "description": "Certified refurbished business laptops, desktops, monitors, servers, and wholesale IT hardware with a 1-year warranty and transparent cosmetic grading.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

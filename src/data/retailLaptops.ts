@@ -1,0 +1,812 @@
+import { Brand, ConfigOption, Product, RetailSource } from '../types/store';
+import { IMG_LAPTOP_BIZ, IMG_LAPTOP_SILVER } from './laptops';
+
+const WIN_HOME_PRO_OS: ConfigOption[] = [
+  { label: 'Windows 11 Home', priceDelta: 0 },
+  { label: 'Windows 11 Pro', priceDelta: 35 },
+];
+
+const MAC_OS: ConfigOption[] = [{ label: 'macOS Sequoia', priceDelta: 0 }];
+const CHROME_OS: ConfigOption[] = [{ label: 'ChromeOS', priceDelta: 0 }];
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+interface RetailLaptopSeed {
+  id: string;
+  sku: string;
+  name: string;
+  brand: Brand;
+  silver?: boolean;
+  retailSource: RetailSource;
+  matchedRetailPrice: number;
+  hotTop20Rank?: number; // 1..20 -> automatically applies 25% discount off matchedRetailPrice
+  stockCount: number;
+  cpu: string;
+  ram: string;
+  storage: string;
+  display: string;
+  gpu: string;
+  wireless?: string;
+  ports: string;
+  weight: string;
+  description: string;
+  osType?: 'win' | 'mac' | 'chrome';
+  ramOptions?: ConfigOption[];
+  storageOptions?: ConfigOption[];
+}
+
+function buildRetailLaptop(seed: RetailLaptopSeed): Product {
+  const isHotTop20 = typeof seed.hotTop20Rank === 'number';
+  // Hot Top 20 laptops match Staples/Walmart retail price then apply an exact 25% discount
+  const finalPrice = isHotTop20
+    ? round2(seed.matchedRetailPrice * 0.75)
+    : round2(seed.matchedRetailPrice);
+
+  const osType = seed.osType ?? 'win';
+  const osOptions =
+    osType === 'mac' ? MAC_OS : osType === 'chrome' ? CHROME_OS : WIN_HOME_PRO_OS;
+
+  const defaultRamOptions: ConfigOption[] =
+    osType === 'chrome'
+      ? [{ label: seed.ram, priceDelta: 0 }]
+      : seed.ramOptions ?? [
+          { label: seed.ram, priceDelta: 0 },
+          ...(seed.ram.startsWith('8GB')
+            ? [{ label: '16GB RAM', priceDelta: 45 }]
+            : seed.ram.startsWith('16GB')
+              ? [{ label: '32GB RAM', priceDelta: 85 }]
+              : []),
+        ];
+
+  const defaultStorageOptions: ConfigOption[] =
+    osType === 'chrome'
+      ? [{ label: seed.storage, priceDelta: 0 }]
+      : seed.storageOptions ?? [
+          { label: seed.storage, priceDelta: 0 },
+          ...(seed.storage.startsWith('256GB')
+            ? [{ label: '512GB NVMe SSD', priceDelta: 40 }]
+            : seed.storage.startsWith('512GB')
+              ? [{ label: '1TB NVMe SSD', priceDelta: 65 }]
+              : []),
+        ];
+
+  return {
+    id: seed.id,
+    sku: seed.sku,
+    name: seed.name,
+    brand: seed.brand,
+    category: 'Laptops',
+    image: seed.silver ? IMG_LAPTOP_SILVER : IMG_LAPTOP_BIZ,
+    imageAlt: `${seed.name} (${seed.retailSource} price match)`,
+    price: finalPrice,
+    msrp: seed.matchedRetailPrice,
+    matchedRetailPrice: seed.matchedRetailPrice,
+    retailSource: seed.retailSource,
+    hotTop20: isHotTop20,
+    hotTop20Rank: seed.hotTop20Rank,
+    defaultGrade: 'Factory New',
+    stockCount: seed.stockCount,
+    featured: isHotTop20 && (seed.hotTop20Rank ?? 99) <= 6,
+    summary: `${seed.cpu} · ${seed.ram} · ${seed.storage} · ${seed.display}`,
+    description: seed.description,
+    specs: [
+      { label: 'Processor', value: seed.cpu },
+      { label: 'Memory', value: seed.ram },
+      { label: 'Storage', value: seed.storage },
+      { label: 'Display', value: seed.display },
+      { label: 'Graphics', value: seed.gpu },
+      { label: 'Retail Match', value: `${seed.retailSource} ($${seed.matchedRetailPrice.toFixed(2)})` },
+    ],
+    configurable: osType !== 'chrome',
+    ramOptions: defaultRamOptions,
+    storageOptions: defaultStorageOptions,
+    osOptions,
+    ports: seed.ports,
+    weight: seed.weight,
+  };
+}
+
+// Top 20 Best-Selling Laptops across Google Shopping, Walmart.com, and Staples.com
+// Each Hot Top 20 unit matches the current retail price then takes an automatic 25% discount
+const HOT_TOP_20_SEEDS: RetailLaptopSeed[] = [
+  {
+    id: 'hot-01-macbook-air-13-m5',
+    sku: 'ULS-HT01-MBA13M5',
+    name: 'Apple MacBook Air 13.6" M5 (16GB, 512GB)',
+    brand: 'Apple',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 1049.0,
+    hotTop20Rank: 1,
+    stockCount: 34,
+    cpu: 'Apple M5 10-Core CPU',
+    ram: '16GB Unified',
+    storage: '512GB SSD',
+    display: '13.6" Liquid Retina (2560x1664)',
+    gpu: '10-Core Apple Silicon GPU',
+    ports: 'MagSafe 3, 2x Thunderbolt 4, 3.5mm Audio',
+    weight: '2.70 lbs',
+    osType: 'mac',
+    description:
+      '#1 Google Shopping & Walmart.com best-selling thin-and-light laptop. Price-matched to Walmart.com at $1,049.00 with our exclusive 25% Hot Top 20 discount applied.',
+    ramOptions: [
+      { label: '16GB Unified', priceDelta: 0 },
+      { label: '24GB Unified', priceDelta: 150 },
+    ],
+    storageOptions: [
+      { label: '512GB SSD', priceDelta: 0 },
+      { label: '1TB SSD', priceDelta: 140 },
+    ],
+  },
+  {
+    id: 'hot-02-hp-omnibook-5-16',
+    sku: 'ULS-HT02-HPOB516',
+    name: 'HP OmniBook 5 16" Copilot+ AI Laptop',
+    brand: 'HP',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 699.99,
+    hotTop20Rank: 2,
+    stockCount: 42,
+    cpu: 'Intel Core Ultra 5 AI Processor',
+    ram: '16GB LPDDR5x',
+    storage: '512GB NVMe SSD',
+    display: '16.0" 2K (1920x1200) IPS Touch',
+    gpu: 'Intel Arc Integrated Graphics + NPU',
+    ports: '2x USB-C (PD/DP), 2x USB-A, HDMI 2.1, Audio',
+    weight: '3.92 lbs',
+    description:
+      'Staples.com top-ranked Copilot+ AI laptop delivering multi-day battery life and 16-inch workspace. Price-matched to Staples.com at $699.99 with 25% off.',
+  },
+  {
+    id: 'hot-03-hp-17-fhd-i3n305',
+    sku: 'ULS-HT03-HP17N305',
+    name: 'HP 17.3" Full HD Everyday Laptop (Core i3-N305)',
+    brand: 'HP',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 379.99,
+    hotTop20Rank: 3,
+    stockCount: 58,
+    cpu: 'Intel Core i3-N305 (8-Core)',
+    ram: '8GB RAM',
+    storage: '512GB NVMe SSD',
+    display: '17.3" FHD (1920x1080) Anti-Glare',
+    gpu: 'Intel UHD Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI 1.4b, Audio Jack',
+    weight: '4.58 lbs',
+    description:
+      'Huge Staples.com home and office best seller featuring a crisp 17.3-inch display, 8-core efficiency chip, and full numeric keypad. Matched at $379.99, now 25% off.',
+  },
+  {
+    id: 'hot-04-lenovo-ideapad-slim-5x',
+    sku: 'ULS-HT04-LNIP5X',
+    name: 'Lenovo IdeaPad Slim 5x 14" OLED Copilot+ PC',
+    brand: 'Lenovo',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 699.0,
+    hotTop20Rank: 4,
+    stockCount: 31,
+    cpu: 'Qualcomm Snapdragon X Plus',
+    ram: '16GB LPDDR5x',
+    storage: '512GB NVMe SSD',
+    display: '14.0" WUXGA OLED 100% DCI-P3',
+    gpu: 'Qualcomm Adreno GPU + 45 TOPS NPU',
+    ports: '2x USB-C 3.2, 2x USB-A, HDMI 2.1, microSD',
+    weight: '3.26 lbs',
+    description:
+      'Google Shopping fan-favorite OLED Copilot+ ultrabook with metal chassis and whisper-quiet thermals. Matched to Walmart.com at $699.00, discounted 25%.',
+  },
+  {
+    id: 'hot-05-dell-inspiron-15-dc15250',
+    sku: 'ULS-HT05-DL15250',
+    name: 'Dell Inspiron 15 (DC15250) 15.6" FHD Touchscreen',
+    brand: 'Dell',
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 499.0,
+    hotTop20Rank: 5,
+    stockCount: 47,
+    cpu: 'Intel Core i5-1334U (10-Core)',
+    ram: '16GB RAM',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD (1920x1080) Touch 120Hz',
+    gpu: 'Intel Iris Xe Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI 1.4, SD Card Slot',
+    weight: '3.65 lbs',
+    description:
+      'Walmart.com Rollback blockbuster touchscreen notebook with 16GB RAM and 512GB SSD. Price-matched to Walmart.com at $499.00, plus an extra 25% off.',
+  },
+  {
+    id: 'hot-06-acer-aspire-go-15',
+    sku: 'ULS-HT06-ACAG15',
+    name: 'Acer Aspire Go 15 15.6" Everyday Laptop (Ryzen 5)',
+    brand: 'Acer',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 429.0,
+    hotTop20Rank: 6,
+    stockCount: 53,
+    cpu: 'AMD Ryzen 5 7520U',
+    ram: '16GB LPDDR5',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD (1920x1080) IPS',
+    gpu: 'AMD Radeon 610M Graphics',
+    ports: 'USB-C 3.2, 2x USB-A, HDMI 2.1, Audio Jack',
+    weight: '3.86 lbs',
+    description:
+      'Top-rated Walmart.com value laptop for students and remote work. Matched to Walmart.com at $429.00 and marked down an extra 25%.',
+  },
+  {
+    id: 'hot-07-asus-vivobook-15-c5',
+    sku: 'ULS-HT07-ASVB15',
+    name: 'ASUS Vivobook 15 15.6" FHD Laptop (Intel Core 5)',
+    brand: 'ASUS',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 449.0,
+    hotTop20Rank: 7,
+    stockCount: 39,
+    cpu: 'Intel Core 5 120U (10-Core)',
+    ram: '16GB RAM',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD NanoEdge IPS',
+    gpu: 'Intel Integrated Graphics',
+    ports: 'USB-C 3.2, 2x USB-A 3.2, USB 2.0, HDMI',
+    weight: '3.75 lbs',
+    description:
+      'Popular Walmart.com daily driver with 180-degree lay-flat hinge, antimicrobial keyboard guard, and fast SSD storage. Matched at $449.00, 25% off.',
+  },
+  {
+    id: 'hot-08-macbook-air-15-m5',
+    sku: 'ULS-HT08-MBA15M5',
+    name: 'Apple MacBook Air 15.3" M5 (16GB, 512GB)',
+    brand: 'Apple',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 1499.0,
+    hotTop20Rank: 8,
+    stockCount: 22,
+    cpu: 'Apple M5 10-Core CPU',
+    ram: '16GB Unified',
+    storage: '512GB SSD',
+    display: '15.3" Liquid Retina (2880x1864)',
+    gpu: '10-Core Apple Silicon GPU',
+    ports: 'MagSafe 3, 2x Thunderbolt 4, 3.5mm Audio',
+    weight: '3.30 lbs',
+    osType: 'mac',
+    description:
+      'Big-screen ultraportable Apple favorite across Google Shopping with 6-speaker spatial audio and 18-hour battery. Matched at $1,499.00, now 25% off.',
+    ramOptions: [
+      { label: '16GB Unified', priceDelta: 0 },
+      { label: '24GB Unified', priceDelta: 160 },
+    ],
+    storageOptions: [
+      { label: '512GB SSD', priceDelta: 0 },
+      { label: '1TB SSD', priceDelta: 150 },
+    ],
+  },
+  {
+    id: 'hot-09-dell-xps-13-ultra',
+    sku: 'ULS-HT09-DLXPS13',
+    name: 'Dell XPS 13 13.4" Intel Core Ultra 7 Ultrabook',
+    brand: 'Dell',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 1199.99,
+    hotTop20Rank: 9,
+    stockCount: 19,
+    cpu: 'Intel Core Ultra 7 256V',
+    ram: '16GB LPDDR5x',
+    storage: '512GB NVMe SSD',
+    display: '13.4" FHD+ (1920x1200) 120Hz InfinityEdge',
+    gpu: 'Intel Arc 140V Graphics',
+    ports: '2x Thunderbolt 4 (USB-C)',
+    weight: '2.60 lbs',
+    description:
+      'Iconic machined-aluminum Google Shopping top-10 ultrabook with edge-to-edge 120Hz display. Price-matched to Staples.com at $1,199.99, extra 25% off.',
+  },
+  {
+    id: 'hot-10-hp-15-budget-i3',
+    sku: 'ULS-HT10-HP15I3',
+    name: 'HP 15.6" Essential Laptop (Intel Core i3, 256GB)',
+    brand: 'HP',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 299.99,
+    hotTop20Rank: 10,
+    stockCount: 74,
+    cpu: 'Intel Core i3-1215U (6-Core)',
+    ram: '8GB RAM',
+    storage: '256GB NVMe SSD',
+    display: '15.6" FHD (1920x1080) Micro-Edge',
+    gpu: 'Intel UHD Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI 1.4b, Audio Jack',
+    weight: '3.75 lbs',
+    description:
+      'Staples.com high-volume budget best seller built for students, billing portals, and everyday browsing. Price-matched at $299.99, now 25% off.',
+  },
+  {
+    id: 'hot-11-lenovo-ideapad-slim-3',
+    sku: 'ULS-HT11-LNIP3R5',
+    name: 'Lenovo IdeaPad Slim 3 15.6" (AMD Ryzen 5, 512GB)',
+    brand: 'Lenovo',
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 599.99,
+    hotTop20Rank: 11,
+    stockCount: 36,
+    cpu: 'AMD Ryzen 5 7530U (6C/12T)',
+    ram: '8GB RAM',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD (1920x1080) IPS',
+    gpu: 'AMD Radeon Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI, SD Card Reader',
+    weight: '3.57 lbs',
+    description:
+      'Staples.com consumer workhorse featuring rapid charge, Dolby Audio speakers, and privacy webcam shutter. Matched at $599.99, discounted 25%.',
+  },
+  {
+    id: 'hot-12-acer-nitro-v-15-rtx4050',
+    sku: 'ULS-HT12-ACNV15',
+    name: 'Acer Nitro V 15.6" Gaming Laptop (RTX 4050)',
+    brand: 'Acer',
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 899.99,
+    hotTop20Rank: 12,
+    stockCount: 25,
+    cpu: 'Intel Core i5-13420H (8-Core)',
+    ram: '16GB DDR5',
+    storage: '512GB PCIe Gen4 SSD',
+    display: '15.6" FHD 144Hz IPS Display',
+    gpu: 'NVIDIA GeForce RTX 4050 6GB',
+    ports: 'Thunderbolt 4, 3x USB-A, HDMI 2.1, RJ-45',
+    weight: '4.66 lbs',
+    description:
+      'Staples.com #1 entry gaming & creative laptop with 144Hz IPS screen and dual-fan cooling. Matched to Staples.com at $899.99, plus 25% off.',
+  },
+  {
+    id: 'hot-13-ms-surface-laptop-8',
+    sku: 'ULS-HT13-MSSL8',
+    name: 'Microsoft Surface Laptop (8th Ed) 13.8" Copilot+',
+    brand: 'Microsoft',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 999.99,
+    hotTop20Rank: 13,
+    stockCount: 21,
+    cpu: 'Snapdragon X Plus / Elite AI',
+    ram: '16GB LPDDR5x',
+    storage: '512GB NVMe SSD',
+    display: '13.8" PixelSense Flow 120Hz Touch',
+    gpu: 'Qualcomm Adreno GPU + NPU',
+    ports: '2x USB4, USB-A 3.1, Surface Connect, Audio',
+    weight: '2.96 lbs',
+    description:
+      'Top-ranked Google Shopping Copilot+ Windows ultrabook with razor-thin bezels and all-day endurance. Matched at $999.99, now 25% off.',
+  },
+  {
+    id: 'hot-14-lenovo-yoga-7i-2in1',
+    sku: 'ULS-HT14-LNYG7I',
+    name: 'Lenovo Yoga 7i 14" 2-in-1 Touchscreen Convertible',
+    brand: 'Lenovo',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 799.0,
+    hotTop20Rank: 14,
+    stockCount: 28,
+    cpu: 'Intel Core Ultra 5 125U',
+    ram: '16GB LPDDR5x',
+    storage: '512GB NVMe SSD',
+    display: '14.0" 2K (1920x1200) 360° Touch',
+    gpu: 'Intel Graphics + AI Boost NPU',
+    ports: '2x Thunderbolt 4, USB-A, HDMI 2.1, microSD',
+    weight: '3.56 lbs',
+    description:
+      'Google Shopping top-selling 2-in-1 convertible laptop with aluminum 360-degree hinge for tablet, tent, and desk modes. Matched at $799.00, 25% off.',
+  },
+  {
+    id: 'hot-15-asus-zenbook-s14-oled',
+    sku: 'ULS-HT15-ASZBS14',
+    name: 'ASUS Zenbook S14 14" 3K OLED Ultrabook',
+    brand: 'ASUS',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 1199.0,
+    hotTop20Rank: 15,
+    stockCount: 16,
+    cpu: 'Intel Core Ultra 7 258V',
+    ram: '16GB LPDDR5x',
+    storage: '1TB NVMe SSD',
+    display: '14.0" 3K (2880x1800) 120Hz OLED',
+    gpu: 'Intel Arc 140V Graphics',
+    ports: '2x Thunderbolt 4, USB-A 3.2, HDMI 2.1, Audio',
+    weight: '2.65 lbs',
+    description:
+      'Ceraluminum ultra-slim Google Shopping bestseller with vivid 120Hz 3K OLED display and 1TB SSD. Matched to Walmart.com at $1,199.00, 25% off.',
+  },
+  {
+    id: 'hot-16-hp-victus-15-rtx4050',
+    sku: 'ULS-HT16-HPVIC15',
+    name: 'HP Victus 15.6" 144Hz Gaming Laptop (RTX 4050)',
+    brand: 'HP',
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 749.0,
+    hotTop20Rank: 16,
+    stockCount: 33,
+    cpu: 'AMD Ryzen 5 8645HS (6C/12T)',
+    ram: '16GB DDR5',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD 144Hz Anti-Glare IPS',
+    gpu: 'NVIDIA GeForce RTX 4050 6GB',
+    ports: 'USB-C, 2x USB-A, HDMI 2.1, RJ-45, SD',
+    weight: '5.06 lbs',
+    description:
+      'Walmart.com #1 budget gaming bestseller pairing Ryzen HS performance with RTX 4050 graphics. Matched to Walmart.com at $749.00, now 25% off.',
+  },
+  {
+    id: 'hot-17-dell-15-touch-core3',
+    sku: 'ULS-HT17-DL153T',
+    name: 'Dell 15.3" FHD+ Touchscreen Laptop (Core 3, 512GB)',
+    brand: 'Dell',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 579.99,
+    hotTop20Rank: 17,
+    stockCount: 37,
+    cpu: 'Intel Core 3 Series 100U',
+    ram: '8GB RAM',
+    storage: '512GB NVMe SSD',
+    display: '15.3" FHD+ (1920x1200) Touchscreen',
+    gpu: 'Intel Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI 1.4, SD Card Slot',
+    weight: '3.62 lbs',
+    description:
+      'Staples.com featured 16:10 touchscreen productivity laptop with tall vertical reading space and 512GB SSD. Matched at $579.99, extra 25% off.',
+  },
+  {
+    id: 'hot-18-acer-chromebook-plus-cx34',
+    sku: 'ULS-HT18-ACCX34',
+    name: 'Acer Chromebook Plus CX34 14" FHD Laptop',
+    brand: 'Acer',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 399.0,
+    hotTop20Rank: 18,
+    stockCount: 45,
+    cpu: 'Intel Core i3-1215U',
+    ram: '8GB LPDDR5',
+    storage: '128GB UFS Storage',
+    display: '14.0" FHD (1920x1080) IPS',
+    gpu: 'Intel UHD Graphics',
+    ports: '2x USB-C 3.2, 2x USB-A 3.2, HDMI, Audio',
+    weight: '3.17 lbs',
+    osType: 'chrome',
+    description:
+      'Google Shopping top-ranked Chromebook Plus with Google AI features, 1080p webcam, and MIL-STD-810H durability. Matched at $399.00, 25% off.',
+  },
+  {
+    id: 'hot-19-asus-rog-zephyrus-g14',
+    sku: 'ULS-HT19-ASZG14',
+    name: 'ASUS ROG Zephyrus G14 14" OLED Gaming Laptop',
+    brand: 'ASUS',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 1599.0,
+    hotTop20Rank: 19,
+    stockCount: 14,
+    cpu: 'AMD Ryzen AI 9 HX 370',
+    ram: '16GB LPDDR5X',
+    storage: '1TB PCIe Gen4 SSD',
+    display: '14.0" 3K 120Hz ROG Nebula OLED',
+    gpu: 'NVIDIA GeForce RTX 4060 8GB',
+    ports: 'USB4, USB-C, 2x USB-A, HDMI 2.1, microSD',
+    weight: '3.31 lbs',
+    description:
+      'Compact CNC-aluminum gaming and creator icon ranked in Google Shopping Top 20. Price-matched to Walmart.com at $1,599.00 with 25% off.',
+  },
+  {
+    id: 'hot-20-macbook-pro-14-m5-pro',
+    sku: 'ULS-HT20-MBP14M5',
+    name: 'Apple MacBook Pro 14" M5 Pro (24GB, 1TB)',
+    brand: 'Apple',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 1999.0,
+    hotTop20Rank: 20,
+    stockCount: 11,
+    cpu: 'Apple M5 Pro (12C CPU / 16C GPU)',
+    ram: '24GB Unified',
+    storage: '1TB SSD',
+    display: '14.2" Liquid Retina XDR 120Hz',
+    gpu: '16-Core Apple Silicon GPU',
+    ports: '3x Thunderbolt 5, HDMI, SDXC, MagSafe 3',
+    weight: '3.50 lbs',
+    osType: 'mac',
+    description:
+      'Flagship pro laptop in Google Shopping Top 20 with Liquid Retina XDR 120Hz panel and 24GB unified memory. Matched at $1,999.00, 25% off.',
+    ramOptions: [
+      { label: '24GB Unified', priceDelta: 0 },
+      { label: '48GB Unified', priceDelta: 290 },
+    ],
+    storageOptions: [
+      { label: '1TB SSD', priceDelta: 0 },
+      { label: '2TB SSD', priceDelta: 260 },
+    ],
+  },
+];
+
+// Additional imported Staples.com and Walmart.com retail laptops
+const ADDITIONAL_RETAIL_SEEDS: RetailLaptopSeed[] = [
+  {
+    id: 'wm-hp-14-student-n150',
+    sku: 'ULS-WM-HP14N150',
+    name: 'HP 14" Student Laptop (Intel N150, 128GB)',
+    brand: 'HP',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 179.0,
+    stockCount: 82,
+    cpu: 'Intel Processor N150 (4-Core)',
+    ram: '4GB RAM',
+    storage: '128GB UFS Storage',
+    display: '14.0" HD (1366x768) Micro-Edge',
+    gpu: 'Intel Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI, SD Reader',
+    weight: '3.24 lbs',
+    description:
+      'Ultra-affordable Walmart.com everyday Windows 11 laptop built for homework, email, and streaming.',
+  },
+  {
+    id: 'st-hp-omnibook-ultra-14',
+    sku: 'ULS-ST-HPOBU14',
+    name: 'HP OmniBook Ultra 14" Next-Gen AI Laptop',
+    brand: 'HP',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 1399.99,
+    stockCount: 15,
+    cpu: 'AMD Ryzen AI 9 365 (55 TOPS NPU)',
+    ram: '16GB LPDDR5x',
+    storage: '1TB NVMe SSD',
+    display: '14.0" 2.2K (2240x1400) Touch IPS',
+    gpu: 'AMD Radeon 880M Graphics',
+    ports: '2x Thunderbolt 4, USB-A 3.2, Audio Jack',
+    weight: '3.47 lbs',
+    description:
+      'Flagship Staples.com AI workhorse featuring 9MP studio webcam, Wolf Security, and 21-hour battery life.',
+  },
+  {
+    id: 'wm-lenovo-v14-g5-i7',
+    sku: 'ULS-WM-LNV14G5',
+    name: 'Lenovo V14 G5 14" Business Laptop (Core 7)',
+    brand: 'Lenovo',
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 599.0,
+    stockCount: 34,
+    cpu: 'Intel Core 7 150U (10-Core)',
+    ram: '16GB DDR4',
+    storage: '512GB NVMe SSD',
+    display: '14.0" FHD Anti-Glare',
+    gpu: 'Intel Graphics',
+    ports: 'USB-C, 2x USB-A, HDMI, RJ-45 Ethernet',
+    weight: '3.15 lbs',
+    description:
+      'High-value Walmart.com & Staples.com small-business laptop combining Intel Core 7 speed with Gigabit Ethernet.',
+  },
+  {
+    id: 'st-lenovo-thinkpad-e16-g2',
+    sku: 'ULS-ST-LNE16G2',
+    name: 'Lenovo ThinkPad E16 Gen 2 16" Business Laptop',
+    brand: 'Lenovo',
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 1199.99,
+    stockCount: 18,
+    cpu: 'Intel Core Ultra 7 155U',
+    ram: '16GB DDR5',
+    storage: '512GB NVMe SSD',
+    display: '16.0" WUXGA (1920x1200) IPS',
+    gpu: 'Intel Graphics + NPU',
+    ports: 'Thunderbolt 4, USB-C, 2x USB-A, HDMI 2.1, RJ-45',
+    weight: '3.99 lbs',
+    description:
+      'Staples.com enterprise best seller featuring aluminum top cover, 16:10 anti-glare screen, and numeric keypad.',
+  },
+  {
+    id: 'wm-lenovo-loq-15-rtx4050',
+    sku: 'ULS-WM-LNLOQ15',
+    name: 'Lenovo LOQ 15.6" Gaming Laptop (RTX 4050)',
+    brand: 'Lenovo',
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 799.0,
+    stockCount: 24,
+    cpu: 'Intel Core i5-13450HX (10-Core)',
+    ram: '16GB DDR5',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD 144Hz 100% sRGB',
+    gpu: 'NVIDIA GeForce RTX 4050 6GB',
+    ports: 'USB-C (PD/DP), 3x USB-A, HDMI 2.1, RJ-45',
+    weight: '5.25 lbs',
+    description:
+      'Walmart.com favorite entry-to-mid gaming notebook with hyperchamber cooling and 100% sRGB 144Hz display.',
+  },
+  {
+    id: 'wm-lenovo-legion-pro-7i',
+    sku: 'ULS-WM-LNLGP7I',
+    name: 'Lenovo Legion Pro 7i Gen 10 16" Gaming Laptop',
+    brand: 'Lenovo',
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 2199.0,
+    stockCount: 9,
+    cpu: 'Intel Core Ultra 9 275HX',
+    ram: '32GB DDR5',
+    storage: '1TB PCIe Gen4 SSD',
+    display: '16.0" WQXGA 240Hz OLED',
+    gpu: 'NVIDIA GeForce RTX 5070 Ti 12GB',
+    ports: 'Thunderbolt 4, 4x USB-A, HDMI 2.1, 2.5GbE RJ-45',
+    weight: '5.75 lbs',
+    description:
+      'Enthusiast-class 16-inch gaming powerhouse imported from Walmart.com with 240Hz OLED display and vapor-chamber cooling.',
+  },
+  {
+    id: 'wm-lenovo-chromebook-14-m',
+    sku: 'ULS-WM-LNCB14M',
+    name: 'Lenovo Chromebook 14" Everyday Cloud Laptop',
+    brand: 'Lenovo',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 199.0,
+    stockCount: 76,
+    cpu: 'MediaTek Kompanio 520 (8-Core)',
+    ram: '4GB LPDDR4x',
+    storage: '64GB eMMC',
+    display: '14.0" FHD (1920x1080) Anti-Glare',
+    gpu: 'ARM Mali-G52',
+    ports: 'USB-C, USB-A, microSD, Audio Jack',
+    weight: '2.87 lbs',
+    osType: 'chrome',
+    description:
+      'Top-selling Walmart.com $199 Chromebook with fanless design, 15-hour battery, and Waves MaxxAudio speakers.',
+  },
+  {
+    id: 'st-dell-14-ai-ryzen7',
+    sku: 'ULS-ST-DL14AI',
+    name: 'Dell 14" Copilot+ AI Laptop (Ryzen AI 7, 1TB)',
+    brand: 'Dell',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 699.99,
+    stockCount: 27,
+    cpu: 'AMD Ryzen AI 7 350',
+    ram: '16GB LPDDR5x',
+    storage: '1TB NVMe SSD',
+    display: '14.0" FHD+ (1920x1200) ComfortView',
+    gpu: 'AMD Radeon 860M + NPU',
+    ports: '2x USB-C, USB-A, HDMI 1.4, Audio Jack',
+    weight: '3.40 lbs',
+    description:
+      'Staples.com thin-and-light AI laptop pairing 1TB solid-state storage with long-battery AMD Ryzen AI performance.',
+  },
+  {
+    id: 'wm-acer-aspire-lite-15',
+    sku: 'ULS-WM-ACAL15',
+    name: 'Acer Aspire Lite 15 15.6" (AMD Ryzen 7, 512GB)',
+    brand: 'Acer',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 529.0,
+    stockCount: 38,
+    cpu: 'AMD Ryzen 7 5700U (8C/16T)',
+    ram: '16GB DDR4',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD IPS Narrow-Bezel',
+    gpu: 'AMD Radeon Graphics',
+    ports: 'USB-C, 3x USB-A, HDMI, microSD',
+    weight: '3.50 lbs',
+    description:
+      'Walmart.com multitasking favorite offering 8-core Ryzen 7 performance and 16GB RAM in a slim silver chassis.',
+  },
+  {
+    id: 'st-acer-aspire-16-ai',
+    sku: 'ULS-ST-ACA16AI',
+    name: 'Acer Aspire 16 AI 16" OLED Copilot+ Laptop',
+    brand: 'Acer',
+    silver: true,
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 849.99,
+    stockCount: 20,
+    cpu: 'Intel Core Ultra 7 Series 2',
+    ram: '16GB LPDDR5x',
+    storage: '1TB NVMe SSD',
+    display: '16.0" WUXGA OLED 120Hz',
+    gpu: 'Intel Arc Integrated Graphics',
+    ports: '2x Thunderbolt 4, 2x USB-A, HDMI 2.1, microSD',
+    weight: '3.75 lbs',
+    description:
+      'Large-canvas OLED Copilot+ productivity laptop imported from Staples.com with 1TB storage and number pad.',
+  },
+  {
+    id: 'wm-samsung-galaxy-book4',
+    sku: 'ULS-WM-SMGB4',
+    name: 'Samsung Galaxy Book4 15.6" Aluminum Ultrabook',
+    brand: 'Samsung',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 749.0,
+    stockCount: 23,
+    cpu: 'Intel Core 7 150U',
+    ram: '16GB LPDDR4x',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD Anti-Glare LED',
+    gpu: 'Intel Graphics',
+    ports: '2x USB-C, 2x USB-A, HDMI, RJ-45, microSD',
+    weight: '3.42 lbs',
+    description:
+      'Sleek full-metal Samsung ultrabook from Walmart.com with built-in Ethernet, Galaxy ecosystem sync, and crisp keypad.',
+  },
+  {
+    id: 'wm-msi-cyborg-15-rtx4060',
+    sku: 'ULS-WM-MSIC15',
+    name: 'MSI Cyborg 15 15.6" 144Hz Gaming Laptop (RTX 4060)',
+    brand: 'MSI',
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 849.0,
+    stockCount: 19,
+    cpu: 'Intel Core i7-13620H (10-Core)',
+    ram: '16GB DDR5',
+    storage: '512GB NVMe SSD',
+    display: '15.6" FHD 144Hz IPS-Level',
+    gpu: 'NVIDIA GeForce RTX 4060 8GB',
+    ports: 'USB-C (DP), 2x USB-A, HDMI 2.1, RJ-45',
+    weight: '4.37 lbs',
+    description:
+      'Lightweight translucent-chassis MSI gaming laptop imported from Walmart.com delivering RTX 4060 performance under $900.',
+  },
+  {
+    id: 'st-lg-gram-pro-16',
+    sku: 'ULS-ST-LGGP16',
+    name: 'LG gram Pro 16" Ultra-Lightweight Laptop (1TB)',
+    brand: 'LG',
+    retailSource: 'Staples.com',
+    matchedRetailPrice: 1599.99,
+    stockCount: 12,
+    cpu: 'Intel Core Ultra 7 255H',
+    ram: '16GB LPDDR5x',
+    storage: '1TB NVMe SSD',
+    display: '16.0" WQXGA (2560x1600) 144Hz',
+    gpu: 'Intel Arc Graphics',
+    ports: '2x Thunderbolt 4, 2x USB-A, HDMI 2.1, Audio',
+    weight: '2.64 lbs',
+    description:
+      'Featherweight 2.64-lb 16-inch magnesium-alloy executive laptop imported from Staples.com with 144Hz anti-glare panel.',
+  },
+  {
+    id: 'wm-asus-chromebook-cm15',
+    sku: 'ULS-WM-ASCM15',
+    name: 'ASUS Chromebook CM15 15.6" Student Laptop',
+    brand: 'ASUS',
+    silver: true,
+    retailSource: 'Walmart.com',
+    matchedRetailPrice: 219.0,
+    stockCount: 51,
+    cpu: 'MediaTek Kompanio 520',
+    ram: '4GB RAM',
+    storage: '64GB eMMC',
+    display: '15.6" FHD Anti-Glare',
+    gpu: 'ARM Mali-G52',
+    ports: 'USB-C, USB-A, HDMI, Audio Jack',
+    weight: '3.60 lbs',
+    osType: 'chrome',
+    description:
+      'Big-screen 15.6-inch Walmart.com Chromebook with numeric keypad and durable US military-grade hinge.',
+  },
+];
+
+export const HOT_TOP_20_LAPTOPS: Product[] = HOT_TOP_20_SEEDS.map(buildRetailLaptop);
+export const ADDITIONAL_RETAIL_LAPTOPS: Product[] =
+  ADDITIONAL_RETAIL_SEEDS.map(buildRetailLaptop);
+export const RETAIL_LAPTOP_PRODUCTS: Product[] = [
+  ...HOT_TOP_20_LAPTOPS,
+  ...ADDITIONAL_RETAIL_LAPTOPS,
+];
